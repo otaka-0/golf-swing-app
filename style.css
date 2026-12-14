@@ -1,0 +1,32 @@
+:root { --green:#1f8a4c; --yellow:#c99a06; --red:#c43a31; --ink:#1d2421; --muted:#6b7570; --line:#e3e7e5; }
+* { box-sizing: border-box; }
+body { margin:0; font-family:-apple-system, "Hiragino Sans", sans-serif; color:var(--ink); background:#f6f8f7; }
+header { background:#1f6f43; color:#fff; padding:calc(env(safe-area-inset-top) + 10px) 16px 10px; }
+h1 { font-size:18px; margin:0; } h2 { font-size:15px; margin:20px 0 8px; }
+main { padding:12px; max-width:720px; margin:0 auto; }
+.buttons { display:flex; gap:8px; }
+.btn { flex:1; text-align:center; padding:12px 8px; border-radius:10px; background:#fff; border:1px solid var(--line); font-weight:600; font-size:15px; }
+.btn.primary { background:#1f6f43; color:#fff; border-color:#1f6f43; }
+.status { margin:10px 0 0; padding:10px; border-radius:8px; background:#fff; border:1px solid var(--line); font-size:14px; }
+.status.error { border-color:var(--red); color:var(--red); }
+.videos { display:flex; gap:6px; margin-top:12px; }
+.pane { flex:1; margin:0; min-width:0; }
+.pane.hidden { display:none; }
+figcaption { font-size:12px; color:var(--muted); margin-bottom:4px; }
+.stage { position:relative; background:#111; border-radius:8px; overflow:hidden; aspect-ratio:9/16; }
+.stage video, .stage canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+.placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#bbb; font-size:13px; margin:0; padding:8px; text-align:center; }
+.controls { margin-top:12px; }
+#slider { width:100%; height:32px; }
+.phase-buttons { display:flex; gap:4px; }
+.phase-buttons button { flex:1; padding:8px 0; font-size:12px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); }
+.cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+.card { background:#fff; border-radius:10px; padding:10px; border-left:6px solid var(--line); }
+.card.good { border-left-color:var(--green); } .card.warn { border-left-color:var(--yellow); } .card.bad { border-left-color:var(--red); }
+.card .name { font-size:12px; color:var(--muted); }
+.card .mine { font-size:20px; font-weight:700; margin:2px 0; }
+.card .model { font-size:12px; color:var(--muted); }
+.note { font-size:12px; color:var(--muted); }
+.history { width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
+.history th, .history td { padding:6px 4px; border-bottom:1px solid var(--line); text-align:right; }
+.history th:first-child, .history td:first-child { text-align:left; }
