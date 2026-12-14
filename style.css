@@ -30,3 +30,4 @@ figcaption { font-size:12px; color:var(--muted); margin-bottom:4px; }
 .history { width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
 .history th, .history td { padding:6px 4px; border-bottom:1px solid var(--line); text-align:right; }
 .history th:first-child, .history td:first-child { text-align:left; }
+.placeholder[hidden], [hidden] { display:none !important; }
