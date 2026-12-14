@@ -28,12 +28,12 @@ export function detectPhases(frames) {
   for (let i = 1; i < searchEnd; i++) if (hy[i] < hy[top]) top = i;
 
   let address = 0;
-  for (let i = 0; i < top; i++) if (Math.abs(hy[i] - hy[0]) < 0.02) address = i;
+  for (let i = 0; i < top; i++) if (Math.abs(hy[i] - hy[0]) < 0.01) address = i;
   if (hy[address] - hy[top] < 0.1) return null;
 
   let impact = -1;
   for (let i = top + 1; i < frames.length; i++) {
-    if (hy[i] >= hy[address] - 0.02) { impact = i; break; }
+    if (hy[i] >= hy[0] - 0.01) { impact = i; break; }
   }
   if (impact < 0) return null;
 

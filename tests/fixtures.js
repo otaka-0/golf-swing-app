@@ -11,9 +11,9 @@ export function makeSwing({ fps = 60, addressSec = 1, backSec = 0.9, downSec = 0
     let hy, turn = 0, head = 0, spineDeg = 20;
     if (i <= nA) { hy = 0.7; }
     else if (i <= nA + nB) { const s = (i - nA) / nB; hy = lerp(0.7, 0.2, s); turn = s; head = s; }
-    else if (i <= nA + nB + nD) { const s = (i - nA - nB) / nD; hy = lerp(0.2, 0.72, s); turn = 1 - s; head = 1;
+    else if (i <= nA + nB + nD) { const s = (i - nA - nB) / nD; hy = lerp(0.2, 0.7, s); turn = 1 - s; head = 1;
       if (spineEndDeg !== null) spineDeg = lerp(20, spineEndDeg, s); }
-    else { const s = (i - nA - nB - nD) / nF; hy = lerp(0.72, 0.25, s); head = 1;
+    else { const s = (i - nA - nB - nD) / nF; hy = lerp(0.7, 0.25, s); head = 1;
       if (spineEndDeg !== null) spineDeg = spineEndDeg; }
     const sw = 0.2 * Math.cos(shoulderTurnDeg * Math.PI / 180 * turn);
     const hw = 0.16 * Math.cos(hipTurnDeg * Math.PI / 180 * turn);
