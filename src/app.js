@@ -23,34 +23,50 @@ function setStatus(text, isError = false) {
   els.status.classList.toggle('error', isError);
 }
 
-/** 動画ファイルを読み込んで解析する */
-async function analyze(file, side) {
-  const v = els[side].video;
+/** 動画ファイルを読み込んで解析する（画面の動画には成功したときだけ反映する） */
+async function analyze(file) {
   const url = URL.createObjectURL(file);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('playsinline', ''); v.className = 'work-video';
+  document.body.appendChild(v);
   v.src = url;
-  els[side].ph.hidden = true;
-  setStatus('骨格推定の準備中…（初回は少し時間がかかります）');
-  const raw = await extractFrames(v, pct => setStatus(`解析中… ${pct}%`));
-  const frames = fillGaps(raw);
-  const phases = detectPhases(frames);
-  if (!phases) return { url, frames, phases: null, metrics: null };
-  return { url, frames, phases, metrics: computeMetrics(frames, phases) };
+  try {
+    setStatus('骨格推定の準備中…（初回は少し時間がかかります）');
+    const raw = await extractFrames(v, pct => setStatus(`解析中… ${pct}%`));
+    const frames = fillGaps(raw);
+    const phases = detectPhases(frames);
+    if (!phases) { URL.revokeObjectURL(url); return null; }
+    return { url, frames, phases, metrics: computeMetrics(frames, phases) };
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    throw e;
+  } finally {
+    v.removeAttribute('src'); v.load(); v.remove();
+  }
+}
+
+/** 解析に成功した結果を画面の動画に反映 */
+function applyResult(side, result) {
+  const old = state[side];
+  if (old && old.url) URL.revokeObjectURL(old.url);
+  state[side] = result;
+  els[side].video.src = result.url;
 }
 
 async function onFile(input, side) {
   const file = input.files && input.files[0];
   input.value = '';
-  if (!file || busy) return;
+  if (!file) return;
+  if (busy) { setStatus('解析中です。終わってからもう一度選んでください。'); return; }
   busy = true;
   try {
-    const result = await analyze(file, side);
-    if (!result.phases) {
+    const result = await analyze(file);
+    if (!result) {
       setStatus('スイングを検出できませんでした。撮り方を確認してください（全身が映るように、手元が見えるように）。', true);
-      if (side === 'mine') state.mine = result;
-      render();
       return;
     }
-    state[side] = result;
+    applyResult(side, result);
     if (side === 'model') {
       const ok = await saveModel({ video: file, frames: result.frames, phases: result.phases, metrics: result.metrics });
       setStatus(ok ? 'お手本を登録しました。' : 'お手本を保存できませんでした（端末の空き容量を確認してください）。今回だけ比較に使います。', !ok);
@@ -59,6 +75,7 @@ async function onFile(input, side) {
       setStatus('');
       await renderHistory();
     }
+    els[side].video.addEventListener('loadeddata', () => render(), { once: true });
     render();
   } catch (e) {
     console.error(e);

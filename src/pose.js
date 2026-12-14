@@ -18,23 +18,31 @@ function getLandmarker() {
   return landmarkerPromise;
 }
 
-function seek(video, t) {
-  return new Promise(resolve => {
-    const done = () => { video.removeEventListener('seeked', done); resolve(); };
+/** 指定時刻へシーク。seekedが来なければ一定時間で失敗にする */
+export function seek(video, t, timeoutMs = 3000) {
+  return new Promise((resolve, reject) => {
+    let timer;
+    const cleanup = () => { clearTimeout(timer); video.removeEventListener('seeked', done); video.removeEventListener('error', fail); };
+    const done = () => { cleanup(); resolve(); };
+    const fail = () => { cleanup(); reject(new Error('動画を読み込めませんでした（シークに失敗）')); };
     video.addEventListener('seeked', done);
+    video.addEventListener('error', fail);
+    timer = setTimeout(fail, timeoutMs);
     video.currentTime = t;
   });
 }
 
 function waitMeta(video) {
-  if (video.readyState >= 1 && isFinite(video.duration)) return Promise.resolve();
+  if (video.readyState >= 1) return isFinite(video.duration) && video.duration > 0 ? Promise.resolve() : Promise.reject(new Error('動画の長さを読み取れませんでした'));
   return new Promise((resolve, reject) => {
     video.addEventListener('loadedmetadata', () => resolve(), { once: true });
     video.addEventListener('error', () => reject(new Error('動画を読み込めませんでした')), { once: true });
   });
 }
 
-let tsBase = 0; // VIDEOモードはタイムスタンプが単調増加である必要があるため、呼び出しをまたいで加算
+// VIDEOモードはタイムスタンプが単調増加である必要がある。失敗をまたいでも必ず増やす
+let lastTs = 0;
+export function nextTimestamp(ms) { lastTs = Math.max(lastTs + 1, Math.round(ms)); return lastTs; }
 
 /** @returns {Promise<{t:number, lm:{x:number,y:number}[]|null}[]>} */
 export async function extractFrames(video, onProgress = () => {}) {
@@ -44,12 +52,11 @@ export async function extractFrames(video, onProgress = () => {}) {
   const dur = video.duration;
   for (let t = 0; t <= dur; t += STEP) {
     await seek(video, Math.min(t, dur - 0.001));
-    const res = landmarker.detectForVideo(video, tsBase + Math.round(t * 1000) + 1);
+    const res = landmarker.detectForVideo(video, nextTimestamp(lastTs + 1000 / 60));
     const lm = res.landmarks && res.landmarks[0];
     frames.push({ t, lm: lm ? lm.map(p => ({ x: p.x, y: p.y })) : null });
     onProgress(Math.min(100, Math.round((t / dur) * 100)));
   }
-  tsBase += Math.round(dur * 1000) + 1000;
   onProgress(100);
   return frames;
 }
