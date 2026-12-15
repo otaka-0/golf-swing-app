@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="スイング解析">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+<title>ゴルフスイング解析</title>
+</head>
+<body>
+<header><h1>ゴルフスイング解析</h1></header>
+<main>
+  <section class="buttons">
+    <label class="btn primary">自分の動画を選ぶ<input id="fileMine" type="file" accept="video/*" hidden></label>
+    <label class="btn">お手本を登録<input id="fileModel" type="file" accept="video/*" hidden></label>
+  </section>
+  <p id="status" class="status" hidden></p>
+
+  <section class="videos">
+    <figure id="paneMine" class="pane">
+      <figcaption>自分</figcaption>
+      <div class="stage"><video id="vMine" playsinline muted preload="auto"></video><canvas id="cMine"></canvas>
+        <p class="placeholder" id="phMine">動画を選んでください</p></div>
+    </figure>
+    <figure id="paneModel" class="pane">
+      <figcaption>お手本</figcaption>
+      <div class="stage"><video id="vModel" playsinline muted preload="auto"></video><canvas id="cModel"></canvas>
+        <p class="placeholder" id="phModel">お手本を登録してください</p></div>
+    </figure>
+  </section>
+
+  <section class="controls">
+    <input id="slider" type="range" min="0" max="4" step="0.01" value="0" disabled>
+    <div class="phase-buttons">
+      <button data-u="1" disabled>アドレス</button><button data-u="2" disabled>トップ</button>
+      <button data-u="3" disabled>インパクト</button><button data-u="4" disabled>フィニッシュ</button>
+    </div>
+  </section>
+
+  <section>
+    <div id="cards" class="cards"></div>
+    <p class="note">数値は2D映像からの目安です。自分とお手本は同じ向きから撮影してください。</p>
+  </section>
+
+  <section>
+    <h2>履歴</h2>
+    <table class="history"><thead><tr><th>日時</th><th>テンポ</th><th>頭</th><th>前傾</th><th>捻転差</th></tr></thead>
+      <tbody id="history"></tbody></table>
+  </section>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
