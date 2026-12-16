@@ -7,9 +7,10 @@ export const LABELS = {
 };
 
 export function formatMetric(key, v) {
+  if (v === null || v === undefined) return '—';
   switch (key) {
     case 'tempoRatio': return `${v.toFixed(1)} : 1`;
-    case 'headSway': return `肩幅の${v.toFixed(2)}倍`;
+    case 'headSway': return `胴の長さの${Math.round(v * 100)}%`;
     case 'spineChange': return `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`;
     case 'xFactor': return `${Math.round(v)}°`;
     default: return String(v);

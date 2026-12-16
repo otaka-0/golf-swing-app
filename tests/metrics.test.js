@@ -9,7 +9,7 @@ const base = { fps: 60, addressSec: 1, backSec: 0.9, downSec: 0.3, followSec: 1 
 const run = opts => { const f = makeSwing({ ...base, ...opts }); return computeMetrics(f, detectPhases(f)); };
 
 test('tempoRatio is about 3 for 0.9s back / 0.3s down', () => near(run({}).tempoRatio, 3.0, 0.1, 'tempo'));
-test('headSway in shoulder widths', () => {
+test('headSway in torso lengths', () => {
   near(run({ headShift: 0.2 }).headSway, 0.2, 0.02, 'sway');
   near(run({}).headSway, 0, 0.01, 'no sway');
 });
@@ -18,7 +18,12 @@ test('spineChange is 0 when posture kept, positive when standing up', () => {
   const c = run({ spineEndDeg: 30 }).spineChange;
   assert.ok(c > 8 && c < 10.5, `changed ${c}`);
 });
-test('xFactor = shoulder turn - hip turn', () => near(run({}).xFactor, 45, 2, 'xFactor'));
+test('xFactor = shoulder turn - hip turn from 3D landmarks', () => near(run({}).xFactor, 45, 2, 'xFactor'));
+test('xFactor is null without 3D landmarks', () => assert.equal(run({ world: false }).xFactor, null));
+test('compareMetrics gives no grade when a value is null', () => {
+  const r = compareMetrics({ ...m(3), xFactor: null }, m(3)).find(r => r.key === 'xFactor');
+  assert.equal(r.level, '');
+});
 
 const m = (tempoRatio) => ({ tempoRatio, headSway: 0.1, spineChange: 0, xFactor: 40 });
 test('compareMetrics grades by relative difference', () => {

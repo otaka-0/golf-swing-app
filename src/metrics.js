@@ -1,7 +1,6 @@
 // 4つの指標の計算、お手本との比較、2本の動画の時間合わせ
 
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const width = (lm, l, r) => Math.abs(lm[r].x - lm[l].x);
 const deg = rad => rad * 180 / Math.PI;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -11,26 +10,31 @@ function spineAngle(lm) {
   return deg(Math.atan2(Math.abs(s.x - h.x), h.y - s.y));
 }
 
-/** addressとtopの幅の比から回転角（度）を推定 */
-function turnAngle(lmA, lmT, l, r) {
-  const w0 = width(lmA, l, r);
-  if (w0 < 1e-6) return 0;
-  return deg(Math.acos(clamp(width(lmT, l, r) / w0, 0, 1)));
-}
+/** 3D座標の水平面（x-z）で、左右の点を結ぶ線の向き（度） */
+const lineDir = (w, l, r) => deg(Math.atan2(w[r].z - w[l].z, w[r].x - w[l].x));
+/** 角度の差を -180〜180 に収める */
+const angleDiff = (a, b) => { let d = a - b; while (d > 180) d -= 360; while (d < -180) d += 360; return d; };
+/** addressからtopまでの回転角（度） */
+const turn = (wA, wT, l, r) => Math.abs(angleDiff(lineDir(wT, l, r), lineDir(wA, l, r)));
 
 export function computeMetrics(frames, p) {
-  const A = frames[p.address].lm, T = frames[p.top].lm, I = frames[p.impact].lm;
+  const A = frames[p.address].lm, I = frames[p.impact].lm;
   const down = frames[p.impact].t - frames[p.top].t;
   const tempoRatio = down > 0 ? (frames[p.top].t - frames[p.address].t) / down : 0;
 
-  const sw = width(A, 11, 12) || 1e-6;
+  // 頭のブレ：鼻の移動量（上下・前後）の最大値を、アドレス時の胴の長さで割る
+  const sA = mid(A[11], A[12]), hA = mid(A[23], A[24]);
+  const torso = Math.hypot(sA.x - hA.x, sA.y - hA.y) || 1e-6;
   let maxShift = 0;
   for (let i = p.address; i <= p.impact; i++) {
-    maxShift = Math.max(maxShift, Math.abs(frames[i].lm[0].x - A[0].x));
+    const n = frames[i].lm[0];
+    maxShift = Math.max(maxShift, Math.hypot(n.x - A[0].x, n.y - A[0].y));
   }
-  const headSway = maxShift / sw;
+  const headSway = maxShift / torso;
   const spineChange = spineAngle(I) - spineAngle(A);
-  const xFactor = turnAngle(A, T, 11, 12) - turnAngle(A, T, 23, 24);
+  // 捻転差：3D推定座標がある場合だけ計算
+  const wA = frames[p.address].w, wT = frames[p.top].w;
+  const xFactor = wA && wT ? turn(wA, wT, 11, 12) - turn(wA, wT, 23, 24) : null;
   return { tempoRatio, headSway, spineChange, xFactor };
 }
 
@@ -40,7 +44,8 @@ export function compareMetrics(mine, model) {
   return KEYS.map(key => {
     const a = mine[key], b = model[key];
     let level;
-    if (Math.abs(b) < 1e-6) level = Math.abs(a - b) <= 0.05 ? 'good' : 'bad';
+    if (a === null || a === undefined || b === null || b === undefined) level = '';
+    else if (Math.abs(b) < 1e-6) level = Math.abs(a - b) <= 0.05 ? 'good' : 'bad';
     else {
       const rel = Math.abs(a - b) / Math.abs(b);
       level = rel <= 0.10 + 1e-9 ? 'good' : rel <= 0.25 + 1e-9 ? 'warn' : 'bad';

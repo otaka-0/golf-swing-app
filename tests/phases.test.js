@@ -31,3 +31,10 @@ test('detectPhases returns null when no person at all', () => {
   const frames = makeSwing(base).map(f => ({ t: f.t, lm: null }));
   assert.equal(detectPhases(fillGaps(frames)), null);
 });
+
+test('fillGaps also interpolates 3D landmarks', () => {
+  const frames = makeSwing(base);
+  frames[100] = { t: frames[100].t, lm: null, w: null };
+  const f = fillGaps(frames)[100];
+  assert.ok(Array.isArray(f.w) && Math.abs(f.w[12].x - (frames[99].w[12].x + frames[101].w[12].x) / 2) < 1e-9);
+});

@@ -54,7 +54,9 @@ export async function extractFrames(video, onProgress = () => {}) {
     await seek(video, Math.min(t, dur - 0.001));
     const res = landmarker.detectForVideo(video, nextTimestamp(lastTs + 1000 / 60));
     const lm = res.landmarks && res.landmarks[0];
-    frames.push({ t, lm: lm ? lm.map(p => ({ x: p.x, y: p.y })) : null });
+    const w = res.worldLandmarks && res.worldLandmarks[0];
+    frames.push({ t, lm: lm ? lm.map(p => ({ x: p.x, y: p.y })) : null,
+      w: lm && w ? w.map(p => ({ x: p.x, y: p.y, z: p.z })) : null });
     onProgress(Math.min(100, Math.round((t / dur) * 100)));
   }
   onProgress(100);

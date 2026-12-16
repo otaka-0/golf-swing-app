@@ -17,6 +17,9 @@
     <label class="btn">お手本を登録<input id="fileModel" type="file" accept="video/*" hidden></label>
   </section>
   <p id="status" class="status" hidden></p>
+  <div class="mode" role="group" aria-label="比較対象">
+    <button id="modeIdeal" class="on">理想の動き</button><button id="modeModel">登録したお手本</button>
+  </div>
 
   <section class="videos">
     <figure id="paneMine" class="pane">
@@ -25,7 +28,7 @@
         <p class="placeholder" id="phMine">動画を選んでください</p></div>
     </figure>
     <figure id="paneModel" class="pane">
-      <figcaption>お手本</figcaption>
+      <figcaption id="modelCaption">理想の動き（後方から・右打ち）</figcaption>
       <div class="stage"><video id="vModel" playsinline muted preload="auto"></video><canvas id="cModel"></canvas>
         <p class="placeholder" id="phModel">お手本を登録してください</p></div>
     </figure>
@@ -41,7 +44,7 @@
 
   <section>
     <div id="cards" class="cards"></div>
-    <p class="note">数値は2D映像からの目安です。自分とお手本は同じ向きから撮影してください。</p>
+    <p class="note">数値は映像からの推定による目安です（捻転差は3D推定）。後方（飛球線後方）から、全身と手元が映るように撮影してください。</p>
   </section>
 
   <section>

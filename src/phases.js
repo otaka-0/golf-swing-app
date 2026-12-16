@@ -8,11 +8,21 @@ export function fillGaps(frames) {
     if (f.lm) return f;
     const prev = valid.filter(v => v < i).pop();
     const next = valid.find(v => v > i);
-    if (prev === undefined) return { t: f.t, lm: frames[next].lm };
-    if (next === undefined) return { t: f.t, lm: frames[prev].lm };
+    if (prev === undefined) return { ...frames[next], t: f.t };
+    if (next === undefined) return { ...frames[prev], t: f.t };
     const s = (i - prev) / (next - prev);
-    const a = frames[prev].lm, b = frames[next].lm;
-    return { t: f.t, lm: a.map((p, k) => ({ x: p.x + (b[k].x - p.x) * s, y: p.y + (b[k].y - p.y) * s })) };
+    const A = frames[prev], B = frames[next];
+    const out = { t: f.t, lm: lerpPoints(A.lm, B.lm, s) };
+    if (A.w && B.w) out.w = lerpPoints(A.w, B.w, s);
+    return out;
+  });
+}
+
+function lerpPoints(a, b, s) {
+  return a.map((p, k) => {
+    const q = { x: p.x + (b[k].x - p.x) * s, y: p.y + (b[k].y - p.y) * s };
+    if (p.z !== undefined) q.z = p.z + (b[k].z - p.z) * s;
+    return q;
   });
 }
 

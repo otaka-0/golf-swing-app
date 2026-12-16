@@ -5,6 +5,7 @@ import { computeMetrics, compareMetrics, alignTime } from './metrics.js';
 import { drawSkeleton, frameAt } from './draw.js';
 import { saveModel, loadModel, addHistory, listHistory } from './storage.js';
 import { LABELS, formatMetric } from './format.js';
+import { gradeIdeal, idealPose, idealClub } from './ideal.js';
 
 const $ = id => document.getElementById(id);
 const els = {
@@ -14,7 +15,8 @@ const els = {
   model: { video: $('vModel'), canvas: $('cModel'), ph: $('phModel'), pane: $('paneModel') },
 };
 const COLORS = { mine: '#39d98a', model: '#ffb020' };
-const state = { mine: null, model: null }; // {url, frames, phases, metrics}
+const state = { mine: null, model: null, mode: 'ideal' }; // mine/model: {url, frames, phases, metrics}
+const IDEAL_COLOR = '#ffffff';
 let busy = false;
 
 function setStatus(text, isError = false) {
@@ -69,6 +71,8 @@ async function onFile(input, side) {
     applyResult(side, result);
     if (side === 'model') {
       const ok = await saveModel({ video: file, frames: result.frames, phases: result.phases, metrics: result.metrics });
+      state.mode = 'model';
+      $('modeIdeal').classList.remove('on'); $('modeModel').classList.add('on');
       setStatus(ok ? 'お手本を登録しました。' : 'お手本を保存できませんでした（端末の空き容量を確認してください）。今回だけ比較に使います。', !ok);
     } else {
       await addHistory({ date: new Date().toISOString(), metrics: result.metrics });
@@ -89,21 +93,50 @@ async function onFile(input, side) {
 function seekTo(u) {
   const m = state.mine, o = state.model;
   if (!m || !m.phases) return;
-  const hasModel = o && o.phases;
-  const { tMine, tModel } = alignTime(m.phases, hasModel ? o.phases : m.phases, m.frames, hasModel ? o.frames : m.frames, u);
+  const useModel = state.mode === 'model' && o && o.phases;
+  const { tMine, tModel } = alignTime(m.phases, useModel ? o.phases : m.phases, m.frames, useModel ? o.frames : m.frames, u);
   showAt('mine', tMine);
-  if (hasModel) showAt('model', tModel);
+  if (useModel) showAt('model', tModel);
+  else if (state.mode === 'ideal') drawIdeal(u);
+}
+
+/** キャンバスを表示サイズに合わせて初期化 */
+function prepCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  return { ctx, w: rect.width, h: rect.height };
+}
+
+/** 理想の動き（棒人間）を右側に描く */
+function drawIdeal(u) {
+  const { ctx, w: cw, h: ch } = prepCanvas(els.model.canvas);
+  // 9:16 の枠に合わせる
+  const scale = Math.min(cw / 9, ch / 16), w = 9 * scale, h = 16 * scale;
+  ctx.translate((cw - w) / 2, (ch - h) / 2);
+  const pose = idealPose(u), club = idealClub(u);
+  // 地面
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0.15 * w, 0.87 * h); ctx.lineTo(0.85 * w, 0.87 * h); ctx.stroke();
+  // クラブ
+  const grip = { x: (pose[15].x + pose[16].x) / 2, y: (pose[15].y + pose[16].y) / 2 };
+  ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(grip.x * w, grip.y * h); ctx.lineTo(club.x * w, club.y * h); ctx.stroke();
+  // 体
+  drawSkeleton(ctx, pose, w, h, IDEAL_COLOR);
+  // 頭
+  ctx.fillStyle = IDEAL_COLOR;
+  ctx.beginPath(); ctx.arc(pose[0].x * w, pose[0].y * h, 0.035 * w * 1.6, 0, Math.PI * 2); ctx.fill();
 }
 
 function showAt(side, t) {
   const s = state[side], { video, canvas } = els[side];
   const draw = () => {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = rect.width * dpr; canvas.height = rect.height * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, rect.width, rect.height);
+    const { ctx, w: cw, h: ch } = prepCanvas(canvas);
+    const rect = { width: cw, height: ch };
     // object-fit: contain と同じ位置に描く
     const vw = video.videoWidth || 9, vh = video.videoHeight || 16;
     const scale = Math.min(rect.width / vw, rect.height / vh);
@@ -115,30 +148,48 @@ function showAt(side, t) {
   else { video.addEventListener('seeked', draw, { once: true }); video.currentTime = t; }
 }
 
+function setMode(mode) {
+  state.mode = mode;
+  $('modeIdeal').classList.toggle('on', mode === 'ideal');
+  $('modeModel').classList.toggle('on', mode === 'model');
+  render();
+}
+
 function render() {
-  const m = state.mine, o = state.model;
+  const m = state.mine, o = state.model, ideal = state.mode === 'ideal';
   const ready = !!(m && m.phases);
   els.slider.disabled = !ready;
   els.phaseBtns.forEach(b => (b.disabled = !ready));
-  els.model.ph.hidden = !!o;
   els.mine.ph.hidden = !!m;
+
+  // 右側：理想の動き or 登録したお手本
+  els.model.pane.classList.toggle('ideal', ideal);
+  els.model.video.hidden = ideal;
+  $('modelCaption').textContent = ideal ? '理想の動き（後方から・右打ち）' : '登録したお手本';
+  els.model.ph.textContent = 'お手本を登録してください';
+  els.model.ph.hidden = ideal || !!o;
+  if (!ideal && !o) prepCanvas(els.model.canvas);
 
   els.cards.innerHTML = '';
   if (ready) {
-    const rows = o && o.metrics
-      ? compareMetrics(m.metrics, o.metrics)
-      : Object.keys(LABELS).map(key => ({ key, mine: m.metrics[key], model: null, level: '' }));
+    let rows;
+    if (ideal) rows = gradeIdeal(m.metrics);
+    else if (o && o.metrics) rows = compareMetrics(m.metrics, o.metrics).map(r => ({ ...r, targetText: `お手本 ${formatMetric(r.key, r.model)}` }));
+    else rows = Object.keys(LABELS).map(key => ({ key, mine: m.metrics[key], level: '', targetText: 'お手本を登録すると比較できます' }));
     for (const r of rows) {
       const div = document.createElement('div');
       div.className = `card ${r.level}`;
       div.innerHTML = `<div class="name"></div><div class="mine"></div><div class="model"></div>`;
       div.querySelector('.name').textContent = LABELS[r.key];
       div.querySelector('.mine').textContent = formatMetric(r.key, r.mine);
-      div.querySelector('.model').textContent = r.model === null ? 'お手本を登録すると比較できます' : `お手本 ${formatMetric(r.key, r.model)}`;
+      div.querySelector('.model').textContent = r.targetText;
       els.cards.appendChild(div);
     }
-    els.slider.value = 1;
-    seekTo(1);
+    const u = parseFloat(els.slider.value) || 1;
+    els.slider.value = u;
+    seekTo(u);
+  } else if (ideal) {
+    drawIdeal(1);
   } else if (o && o.phases) {
     showAt('model', o.frames[o.phases.address].t);
   }
@@ -153,7 +204,7 @@ async function renderHistory() {
     const cells = [
       `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
       formatMetric('tempoRatio', h.metrics.tempoRatio),
-      h.metrics.headSway.toFixed(2),
+      h.metrics.headSway === null || h.metrics.headSway === undefined ? '—' : `${Math.round(h.metrics.headSway * 100)}%`,
       formatMetric('spineChange', h.metrics.spineChange),
       formatMetric('xFactor', h.metrics.xFactor),
     ];
@@ -167,7 +218,8 @@ async function restoreModel() {
   if (!saved || !saved.video) return;
   const url = URL.createObjectURL(saved.video);
   els.model.video.src = url;
-  state.model = { url, frames: saved.frames, phases: saved.phases, metrics: saved.metrics };
+  // 計算式の変更に合わせて、保存済みの骨格データから指標を計算し直す
+  state.model = { url, frames: saved.frames, phases: saved.phases, metrics: computeMetrics(saved.frames, saved.phases) };
   els.model.video.addEventListener('loadeddata', () => render(), { once: true });
   render();
 }
@@ -180,5 +232,9 @@ els.phaseBtns.forEach(b => b.addEventListener('click', () => {
   seekTo(parseFloat(b.dataset.u));
 }));
 
+$('modeIdeal').addEventListener('click', () => setMode('ideal'));
+$('modeModel').addEventListener('click', () => setMode('model'));
+
+render();
 restoreModel();
 renderHistory();
