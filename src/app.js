@@ -2,7 +2,8 @@
 import { extractFrames } from './pose.js';
 import { fillGaps, detectPhases } from './phases.js';
 import { computeMetrics, compareMetrics, alignTime } from './metrics.js';
-import { drawSkeleton, drawSilhouette, frameAt } from './draw.js';
+import { drawSkeleton, drawSilhouette, drawGuides, frameAt } from './draw.js';
+import { readouts, formatReadout, READOUT_LABELS } from './measure.js';
 import { saveModel, loadModel, addHistory, listHistory } from './storage.js';
 import { LABELS, formatMetric } from './format.js';
 import { gradeIdeal, idealPose, idealClub } from './ideal.js';
@@ -99,6 +100,30 @@ function seekTo(u) {
   showAt('mine', tMine);
   if (useModel) showAt('model', tModel);
   else if (state.mode === 'ideal') drawIdeal(u);
+  // 計測値の表
+  const mineR = readouts(frameAt(m.frames, tMine).lm, m.frames[m.phases.address].lm, aspectOf(m));
+  let rightR = null;
+  if (useModel) rightR = readouts(frameAt(o.frames, tModel).lm, o.frames[o.phases.address].lm, aspectOf(o));
+  else if (state.mode === 'ideal') rightR = readouts(idealPose(u), idealPose(1), IDEAL_ASPECT);
+  renderReadout(mineR, rightR);
+}
+
+const IDEAL_ASPECT = 9 / 16;
+const aspectOf = s => s.aspect || 9 / 16;
+const guidesOn = () => $('guides').checked;
+const valuesFor = r => ({ spine: formatReadout(r[0]) });
+
+function renderReadout(mine, right) {
+  $('readoutRight').textContent = state.mode === 'ideal' ? '理想' : 'お手本';
+  const body = $('readout');
+  body.innerHTML = '';
+  mine.forEach((r, i) => {
+    const tr = document.createElement('tr');
+    for (const text of [READOUT_LABELS[r.key], formatReadout(r), right ? formatReadout(right[i]) : '—']) {
+      const td = document.createElement('td'); td.textContent = text; tr.appendChild(td);
+    }
+    body.appendChild(tr);
+  });
 }
 
 /** キャンバスを表示サイズに合わせて初期化 */
@@ -129,6 +154,10 @@ function drawIdeal(u) {
   ctx.beginPath(); ctx.moveTo(grip.x * w, grip.y * h); ctx.lineTo(club.x * w, club.y * h); ctx.stroke();
   // 体（人の形のシルエット）。後方からはクラブより手前に見える
   drawSilhouette(ctx, pose, w, h);
+  if (guidesOn()) {
+    const r = readouts(pose, idealPose(1), IDEAL_ASPECT);
+    drawGuides(ctx, pose, idealPose(1), w, h, valuesFor(r));
+  }
 }
 
 function showAt(side, t) {
@@ -141,7 +170,12 @@ function showAt(side, t) {
     const scale = Math.min(rect.width / vw, rect.height / vh);
     const w = vw * scale, h = vh * scale;
     ctx.translate((rect.width - w) / 2, (rect.height - h) / 2);
-    drawSkeleton(ctx, frameAt(s.frames, t).lm, w, h, COLORS[side]);
+    const lm = frameAt(s.frames, t).lm;
+    drawSkeleton(ctx, lm, w, h, COLORS[side]);
+    if (guidesOn() && s.phases) {
+      const lmA = s.frames[s.phases.address].lm;
+      drawGuides(ctx, lm, lmA, w, h, valuesFor(readouts(lm, lmA, aspectOf(s))));
+    }
   };
   if (Math.abs(video.currentTime - t) < 0.001) draw();
   else { video.addEventListener('seeked', draw, { once: true }); video.currentTime = t; }
@@ -218,7 +252,7 @@ async function restoreModel() {
   const url = URL.createObjectURL(saved.video);
   els.model.video.src = url;
   // 計算式の変更に合わせて、保存済みの骨格データから指標を計算し直す
-  state.model = { url, frames: saved.frames, phases: saved.phases, metrics: computeMetrics(saved.frames, saved.phases, saved.aspect || 9 / 16) };
+  state.model = { url, frames: saved.frames, phases: saved.phases, aspect: saved.aspect, metrics: computeMetrics(saved.frames, saved.phases, saved.aspect || 9 / 16) };
   els.model.video.addEventListener('loadeddata', () => render(), { once: true });
   render();
 }
@@ -231,6 +265,7 @@ els.phaseBtns.forEach(b => b.addEventListener('click', () => {
   seekTo(parseFloat(b.dataset.u));
 }));
 
+$('guides').addEventListener('change', () => seekTo(parseFloat(els.slider.value) || 1));
 $('modeIdeal').addEventListener('click', () => setMode('ideal'));
 $('modeModel').addEventListener('click', () => setMode('model'));
 

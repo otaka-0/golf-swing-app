@@ -58,3 +58,45 @@ export function drawSilhouette(ctx, lm, w, h) {
   const hand = mid(P(15), P(16));
   ctx.fillStyle = NEAR; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.2 * u, 0, Math.PI * 2); ctx.fill();
 }
+
+/**
+ * 補助線：アドレス時の頭の高さ（横の点線）、腰の位置（縦の点線）、
+ * 今のコマの前傾の線（水色）と肩の線（ピンク）に角度の数字を添える
+ */
+export function drawGuides(ctx, lm, lmA, w, h, values) {
+  if (!lm || !lmA) return;
+  const X = p => p.x * w, Y = p => p.y * h;
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const label = (text, x, y, color) => {
+    ctx.font = '600 11px -apple-system, "Hiragino Sans", sans-serif';
+    const tw = ctx.measureText(text).width;
+    const lx = Math.min(Math.max(2, x), w - tw - 10), ly = Math.min(Math.max(2, y), h - 18);
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.beginPath(); ctx.roundRect(lx, ly, tw + 8, 16, 4); ctx.fill();
+    ctx.fillStyle = color; ctx.fillText(text, lx + 4, ly + 12);
+  };
+  ctx.save();
+  // アドレス時の頭の高さ・腰の位置
+  ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+  const headY = Y(lmA[0]) - 0.02 * h, hipX = X(mid(lmA[23], lmA[24]));
+  ctx.beginPath(); ctx.moveTo(0, headY); ctx.lineTo(w, headY); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hipX, 0.25 * h); ctx.lineTo(hipX, h); ctx.stroke();
+  ctx.setLineDash([]);
+  label('アドレスの頭の高さ', 4, headY - 18, '#fff');
+  // 前傾の線
+  const sh = mid(lm[11], lm[12]), hip = mid(lm[23], lm[24]);
+  ctx.strokeStyle = '#4fd1ff'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(X(hip), Y(hip)); ctx.lineTo(X(sh), Y(sh)); ctx.stroke();
+  // 肩の線（両端を少し延ばす）
+  const a = lm[11], b = lm[12], ext = 0.35;
+  ctx.strokeStyle = '#ff7ad9';
+  ctx.beginPath();
+  ctx.moveTo(X(a) + (X(a) - X(b)) * ext, Y(a) + (Y(a) - Y(b)) * ext);
+  ctx.lineTo(X(b) + (X(b) - X(a)) * ext, Y(b) + (Y(b) - Y(a)) * ext);
+  ctx.stroke();
+  if (values) {
+    label(`前傾 ${values.spine}`, (X(hip) + X(sh)) / 2 - 70, (Y(hip) + Y(sh)) / 2, '#4fd1ff');
+    label('肩の線', Math.max(X(a), X(b)) + 6, Math.min(Y(a), Y(b)) - 20, '#ff7ad9');
+  }
+  ctx.restore();
+}
