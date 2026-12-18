@@ -1,9 +1,12 @@
 // 骨格の線を描く
 const LINES = [
-  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], // 肩・腕
+  [11, 12],                                         // 肩
   [11, 23], [12, 24], [23, 24],                     // 胴
   [23, 25], [25, 27], [24, 26], [26, 28],           // 脚
 ];
+// 腕は左右で色を分ける（左腕＝青、右腕＝赤）
+export const LEFT_ARM = '#4da3ff', RIGHT_ARM = '#ff5a4f';
+const ARMS = [[[11, 13], [13, 15], LEFT_ARM], [[12, 14], [14, 16], RIGHT_ARM]];
 
 export function drawSkeleton(ctx, lm, w, h, color) {
   if (!lm) return;
@@ -14,6 +17,14 @@ export function drawSkeleton(ctx, lm, w, h, color) {
     ctx.lineTo(lm[b].x * w, lm[b].y * h);
   }
   ctx.stroke();
+  for (const [a, b, c] of ARMS) {
+    ctx.strokeStyle = c; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lm[a[0]].x * w, lm[a[0]].y * h); ctx.lineTo(lm[a[1]].x * w, lm[a[1]].y * h);
+    ctx.lineTo(lm[b[1]].x * w, lm[b[1]].y * h);
+    ctx.stroke();
+  }
+  ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(lm[0].x * w, lm[0].y * h, 5, 0, Math.PI * 2);
   ctx.fill();
@@ -42,7 +53,6 @@ export function drawSilhouette(ctx, lm, w, h) {
 
   // 奥側の脚・腕
   limb(23, 25, 27, 6.5 * u, 4.6 * u, FAR); foot(27, FAR);
-  limb(11, 13, 15, 3.8 * u, 3.2 * u, FAR);
   // 胴体（腰〜肩）とお尻
   const hip = mid(P(23), P(24)), sh = mid(P(11), P(12));
   seg(hip, sh, 11 * u, BODY);
@@ -53,7 +63,9 @@ export function drawSilhouette(ctx, lm, w, h) {
   ctx.fillStyle = NEAR; ctx.beginPath(); ctx.ellipse(head[0], head[1], 4.2 * u, 5 * u, 0, 0, Math.PI * 2); ctx.fill();
   // 手前側の脚・腕
   limb(24, 26, 28, 7 * u, 5 * u, NEAR); foot(28, NEAR);
-  limb(12, 14, 16, 4.2 * u, 3.4 * u, NEAR);
+  // 腕：体の上に、左腕（青）→右腕（赤）の順で描く
+  limb(11, 13, 15, 3.8 * u, 3.2 * u, '#3b8be6');
+  limb(12, 14, 16, 4.2 * u, 3.4 * u, '#ef5146');
   // 手（グリップ）
   const hand = mid(P(15), P(16));
   ctx.fillStyle = NEAR; ctx.beginPath(); ctx.arc(hand[0], hand[1], 2.2 * u, 0, Math.PI * 2); ctx.fill();
