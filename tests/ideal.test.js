@@ -19,10 +19,15 @@ test('gradeIdeal grades against target ranges', () => {
 });
 
 test('idealPose returns 33 points and interpolates between key frames', () => {
-  const a = idealPose(1), t = idealPose(2), mid = idealPose(1.5);
+  const a = idealPose(1), t = idealPose(2), i = idealPose(3);
   assert.equal(a.length, 33);
   assert.ok(t[15].y < t[11].y, 'hands above shoulders at the top');
-  assert.ok(Math.abs(mid[15].y - (a[15].y + t[15].y) / 2) < 1e-9);
+  assert.ok(i[15].y > i[11].y, 'hands below shoulders at impact');
+  // 途中の値はなめらかに変わる（隣り合う 0.01 の差で大きく跳ばない）
+  for (let u = 1; u < 4; u += 0.01) {
+    const p = idealPose(u)[15], q = idealPose(u + 0.01)[15];
+    assert.ok(Math.hypot(p.x - q.x, p.y - q.y) < 0.03, `jump at u=${u.toFixed(2)}`);
+  }
   assert.deepEqual(idealPose(0), idealPose(1));
   assert.deepEqual(idealPose(9), idealPose(4));
 });

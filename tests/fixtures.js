@@ -2,10 +2,11 @@
 const lerp = (a, b, s) => a + (b - a) * s;
 
 export function makeSwing({ fps = 60, addressSec = 1, backSec = 0.9, downSec = 0.3, followSec = 1,
-  shoulderTurnDeg = 90, hipTurnDeg = 45, headShift = 0, spineEndDeg = null, world = true } = {}) {
+  shoulderTurnDeg = 90, hipTurnDeg = 45, headShift = 0, spineEndDeg = null, world = true, wrapSec = 0, holdSec = 0 } = {}) {
   const nA = Math.round(addressSec * fps), nB = Math.round(backSec * fps);
   const nD = Math.round(downSec * fps), nF = Math.round(followSec * fps);
-  const total = nA + nB + nD + nF;
+  const nW = Math.round(wrapSec * fps), nH = Math.round(holdSec * fps);
+  const total = nA + nB + nD + nF + nW + nH;
   const frames = [];
   for (let i = 0; i <= total; i++) {
     let hy, turn = 0, head = 0, spineDeg = 20;
@@ -13,8 +14,10 @@ export function makeSwing({ fps = 60, addressSec = 1, backSec = 0.9, downSec = 0
     else if (i <= nA + nB) { const s = (i - nA) / nB; hy = lerp(0.7, 0.2, s); turn = s; head = s; }
     else if (i <= nA + nB + nD) { const s = (i - nA - nB) / nD; hy = lerp(0.2, 0.7, s); turn = 1 - s; head = 1;
       if (spineEndDeg !== null) spineDeg = lerp(20, spineEndDeg, s); }
-    else { const s = (i - nA - nB - nD) / nF; hy = lerp(0.7, 0.25, s); head = 1;
+    else if (i <= nA + nB + nD + nF) { const s = (i - nA - nB - nD) / nF; hy = lerp(0.7, 0.25, s); head = 1;
       if (spineEndDeg !== null) spineDeg = spineEndDeg; }
+    else if (i <= nA + nB + nD + nF + nW) { const s = (i - nA - nB - nD - nF) / nW; hy = lerp(0.25, 0.35, s); head = 1; }
+    else { hy = 0.35; head = 1; }
     const sw = 0.2 * Math.cos(shoulderTurnDeg * Math.PI / 180 * turn);
     const hw = 0.16 * Math.cos(hipTurnDeg * Math.PI / 180 * turn);
     const hip = { x: 0.5, y: 0.6 };

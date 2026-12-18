@@ -38,3 +38,10 @@ test('fillGaps also interpolates 3D landmarks', () => {
   const f = fillGaps(frames)[100];
   assert.ok(Array.isArray(f.w) && Math.abs(f.w[12].x - (frames[99].w[12].x + frames[101].w[12].x) / 2) < 1e-9);
 });
+
+test('finish is where the motion settles, not where the hands are highest', () => {
+  const f = makeSwing({ ...base, wrapSec: 0.3, holdSec: 0.6 });
+  const p = detectPhases(f);
+  const endOfFollow = 60 + 54 + 18 + 60, endOfWrap = endOfFollow + 18;
+  near(p.finish, endOfWrap, 3, 'finish');
+});

@@ -47,7 +47,22 @@ export function detectPhases(frames) {
   }
   if (impact < 0) return null;
 
-  let finish = impact;
-  for (let i = impact + 1; i < frames.length; i++) if (hy[i] < hy[finish]) finish = i;
+  // 手が一番高くなった後、動きが落ち着いたところをフィニッシュとする。
+  // 「落ち着いた」は、手の速さがダウンスイング中の最高速の10%未満の状態が5フレーム続くこと
+  // （スロー動画でも同じ判定になるよう、速さは相対値で比べる）
+  let highest = impact;
+  for (let i = impact + 1; i < frames.length; i++) if (hy[i] < hy[highest]) highest = i;
+  const hand = f => ({ x: (f.lm[15].x + f.lm[16].x) / 2, y: (f.lm[15].y + f.lm[16].y) / 2 });
+  const speed = i => { const a = hand(frames[i - 1]), b = hand(frames[i]); return Math.hypot(b.x - a.x, b.y - a.y); };
+  let maxSpeed = 0;
+  for (let i = top + 1; i <= impact; i++) maxSpeed = Math.max(maxSpeed, speed(i));
+  const calm = maxSpeed * 0.1, HOLD = 5;
+  let finish = frames.length - 1;
+  for (let i = highest + 1; i + HOLD - 1 < frames.length; i++) {
+    let still = true;
+    for (let k = 0; k < HOLD; k++) if (speed(i + k) >= calm) { still = false; break; }
+    if (still) { finish = i - 1; break; }
+  }
+  if (finish < highest) finish = highest;
   return { address, top, impact, finish };
 }
