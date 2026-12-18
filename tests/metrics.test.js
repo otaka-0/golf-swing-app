@@ -43,3 +43,16 @@ test('alignTime maps the same phase fraction in both videos', () => {
   near(alignTime(pa, pb, a, b, 0).tMine, 0, 1e-9, 'start');
   near(alignTime(pa, pb, a, b, 4).tModel, b[pb.finish].t, 1e-9, 'end');
 });
+
+import { spineAngle } from '../src/metrics.js';
+test('spineAngle accounts for the video aspect ratio', () => {
+  const lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0 }));
+  lm[23] = lm[24] = { x: 0.4, y: 0.6 }; lm[11] = lm[12] = { x: 0.5, y: 0.5 }; // 正規化座標で dx = dy
+  near(spineAngle(lm, 1), 45, 1e-6, 'square video');
+  near(spineAngle(lm, 9 / 16), Math.atan(9 / 16) * 180 / Math.PI, 1e-6, 'portrait video');
+});
+test('computeMetrics passes aspect through (headSway unchanged for vertical-only setups)', () => {
+  const f = makeSwing({ fps: 60, addressSec: 1, backSec: 0.9, downSec: 0.3, followSec: 1 });
+  const m = computeMetrics(f, detectPhases(f), 9 / 16);
+  assert.ok(Number.isFinite(m.spineChange) && Number.isFinite(m.headSway));
+});

@@ -36,10 +36,11 @@ async function analyze(file) {
   try {
     setStatus('骨格推定の準備中…（初回は少し時間がかかります）');
     const raw = await extractFrames(v, pct => setStatus(`解析中… ${pct}%`));
+    const aspect = v.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 9 / 16;
     const frames = fillGaps(raw);
     const phases = detectPhases(frames);
     if (!phases) { URL.revokeObjectURL(url); return null; }
-    return { url, frames, phases, metrics: computeMetrics(frames, phases) };
+    return { url, frames, phases, aspect, metrics: computeMetrics(frames, phases, aspect) };
   } catch (e) {
     URL.revokeObjectURL(url);
     throw e;
@@ -70,7 +71,7 @@ async function onFile(input, side) {
     }
     applyResult(side, result);
     if (side === 'model') {
-      const ok = await saveModel({ video: file, frames: result.frames, phases: result.phases, metrics: result.metrics });
+      const ok = await saveModel({ video: file, frames: result.frames, phases: result.phases, aspect: result.aspect, metrics: result.metrics });
       state.mode = 'model';
       $('modeIdeal').classList.remove('on'); $('modeModel').classList.add('on');
       setStatus(ok ? 'お手本を登録しました。' : 'お手本を保存できませんでした（端末の空き容量を確認してください）。今回だけ比較に使います。', !ok);
@@ -120,13 +121,17 @@ function drawIdeal(u) {
   const pose = idealPose(u), club = idealClub(u);
   // 地面
   ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(0.15 * w, 0.87 * h); ctx.lineTo(0.85 * w, 0.87 * h); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0.12 * w, 0.83 * h); ctx.lineTo(0.88 * w, 0.83 * h); ctx.stroke();
   // クラブ
   const grip = { x: (pose[15].x + pose[16].x) / 2, y: (pose[15].y + pose[16].y) / 2 };
   ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(grip.x * w, grip.y * h); ctx.lineTo(club.x * w, club.y * h); ctx.stroke();
   // 体
   drawSkeleton(ctx, pose, w, h, IDEAL_COLOR);
+  // 首（肩の中点→頭）
+  const neck = { x: (pose[11].x + pose[12].x) / 2, y: (pose[11].y + pose[12].y) / 2 };
+  ctx.strokeStyle = IDEAL_COLOR; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(neck.x * w, neck.y * h); ctx.lineTo(pose[0].x * w, pose[0].y * h); ctx.stroke();
   // 頭
   ctx.fillStyle = IDEAL_COLOR;
   ctx.beginPath(); ctx.arc(pose[0].x * w, pose[0].y * h, 0.035 * w * 1.6, 0, Math.PI * 2); ctx.fill();
@@ -219,7 +224,7 @@ async function restoreModel() {
   const url = URL.createObjectURL(saved.video);
   els.model.video.src = url;
   // 計算式の変更に合わせて、保存済みの骨格データから指標を計算し直す
-  state.model = { url, frames: saved.frames, phases: saved.phases, metrics: computeMetrics(saved.frames, saved.phases) };
+  state.model = { url, frames: saved.frames, phases: saved.phases, metrics: computeMetrics(saved.frames, saved.phases, saved.aspect || 9 / 16) };
   els.model.video.addEventListener('loadeddata', () => render(), { once: true });
   render();
 }
