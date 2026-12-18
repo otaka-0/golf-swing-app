@@ -2,7 +2,7 @@
 import { extractFrames } from './pose.js';
 import { fillGaps, detectPhases } from './phases.js';
 import { computeMetrics, compareMetrics, alignTime } from './metrics.js';
-import { drawSkeleton, frameAt } from './draw.js';
+import { drawSkeleton, drawSilhouette, frameAt } from './draw.js';
 import { saveModel, loadModel, addHistory, listHistory } from './storage.js';
 import { LABELS, formatMetric } from './format.js';
 import { gradeIdeal, idealPose, idealClub } from './ideal.js';
@@ -122,19 +122,13 @@ function drawIdeal(u) {
   // 地面
   ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(0.12 * w, 0.83 * h); ctx.lineTo(0.88 * w, 0.83 * h); ctx.stroke();
-  // クラブ
+
+  // クラブ（体の奥側）
   const grip = { x: (pose[15].x + pose[16].x) / 2, y: (pose[15].y + pose[16].y) / 2 };
   ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(grip.x * w, grip.y * h); ctx.lineTo(club.x * w, club.y * h); ctx.stroke();
-  // 体
-  drawSkeleton(ctx, pose, w, h, IDEAL_COLOR);
-  // 首（肩の中点→頭）
-  const neck = { x: (pose[11].x + pose[12].x) / 2, y: (pose[11].y + pose[12].y) / 2 };
-  ctx.strokeStyle = IDEAL_COLOR; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(neck.x * w, neck.y * h); ctx.lineTo(pose[0].x * w, pose[0].y * h); ctx.stroke();
-  // 頭
-  ctx.fillStyle = IDEAL_COLOR;
-  ctx.beginPath(); ctx.arc(pose[0].x * w, pose[0].y * h, 0.035 * w * 1.6, 0, Math.PI * 2); ctx.fill();
+  // 体（人の形のシルエット）。後方からはクラブより手前に見える
+  drawSilhouette(ctx, pose, w, h);
 }
 
 function showAt(side, t) {
